@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0D">
+<meta name="robots" content="noindex">
+<title>Your order</title>
+<!--
+  取餐收據頁（放在公開網站上，例如 GitHub Pages）。
+  點餐機不用連網路：訂單內容放在 QR Code 網址的 # 後面，客人手機用自己的行動網路打開這頁，
+  資料只在手機上解讀，不會傳到伺服器。這個檔案獨立運作，不需要其他檔案。
+-->
+<style>
+  :root { --bg:#0B0B0D; --hair:rgba(255,255,255,.08); --text:#F4F0E8; --muted:#8E8A83; --gold:#D6B678; --gold-hi:#F1DBA8; --gold-lo:#A8854A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(ellipse at 50% 0%, #1A1A1F, var(--bg) 70%); color: var(--text);
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Hiragino Sans", "Malgun Gothic", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 480px; margin: 0 auto; padding: 36px 22px 40px; text-align: center; }
+  .brand { font-family: Georgia, serif; font-size: 34px; letter-spacing: .2em; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-left: .2em; }
+  .brand small { display: block; font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; letter-spacing: .8em; color: var(--text); -webkit-text-fill-color: var(--text); margin-top: 4px; padding-left: .8em; }
+  .card { margin-top: 28px; background: linear-gradient(180deg, #17171B, #0F0F12); border: 1px solid rgba(214,182,120,.35); border-radius: 26px; padding: 26px 22px 24px; }
+  .label { color: var(--muted); font-size: 14px; letter-spacing: .2em; }
+  .code { font-family: Georgia, serif; font-size: 86px; line-height: 1.1; background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: .04em; }
+  .mode { display: inline-block; border: 1px solid var(--gold); color: var(--gold-hi); border-radius: 99px; padding: 4px 18px; font-size: 15px; letter-spacing: .14em; }
+  .time { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .msg { margin: 20px 0 0; font-size: 17px; line-height: 1.5; }
+  ul { list-style: none; margin: 22px 0 0; padding: 16px 4px 0; border-top: 1px dashed var(--hair); text-align: left; font-size: 16px; line-height: 1.5; }
+  li { display: flex; gap: 10px; padding: 4px 0; }
+  li .q { font-family: Georgia, serif; color: var(--gold); min-width: 34px; }
+  li .n { flex: 1; }
+  li .p { color: var(--muted); white-space: nowrap; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); color: var(--muted); }
+  .total b { font-family: Georgia, serif; color: var(--text); font-weight: 400; font-size: 24px; }
+  .foot { margin-top: 22px; color: var(--muted); font-size: 12px; letter-spacing: .06em; line-height: 1.6; }
+  .err { margin-top: 40px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(function () {
+  "use strict";
+  var T = {
+    label:  { zh: "取餐號碼", en: "ORDER NUMBER", ja: "お呼び出し番号", ko: "주문 번호", de: "BESTELLNUMMER", es: "NÚMERO DE PEDIDO", fr: "NUMÉRO DE COMMANDE", it: "NUMERO D'ORDINE" },
+    dineIn: { zh: "內用", en: "Eat In", ja: "店内", ko: "매장", de: "Hier essen", es: "Para aquí", fr: "Sur place", it: "Qui" },
+    takeOut:{ zh: "外帶", en: "Take Out", ja: "お持ち帰り", ko: "포장", de: "Zum Mitnehmen", es: "Para llevar", fr: "À emporter", it: "Asporto" },
+    msg:    { zh: "請到櫃檯付款，叫號時取餐。", en: "Please pay at the counter and watch for your number.", ja: "カウンターでお支払いのうえ、番号をお待ちください。", ko: "카운터에서 결제하신 후 번호를 기다려 주세요.", de: "Bitte an der Theke bezahlen und auf Ihre Nummer achten.", es: "Pague en el mostrador y espere su número.", fr: "Veuillez payer au comptoir et surveiller votre numéro.", it: "Paga alla cassa e attendi il tuo numero." },
+    total:  { zh: "合計", en: "Total", ja: "合計", ko: "합계", de: "Gesamt", es: "Total", fr: "Total", it: "Totale" },
+    thanks: { zh: "謝謝光臨 · 全程在裝置上以 AI 點餐", en: "Thank you · ordered with on-device AI", ja: "ご利用ありがとうございました · 端末上の AI で注文", ko: "감사합니다 · 기기 내 AI로 주문", de: "Danke · bestellt mit On-Device-KI", es: "Gracias · pedido con IA en el dispositivo", fr: "Merci · commande avec IA embarquée", it: "Grazie · ordinato con IA sul dispositivo" },
+    bad:    { en: "This receipt link is incomplete. Please scan the QR code again." }
+  };
+  var app = document.getElementById("app");
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function decode(b64) {
+    b64 = b64.replace(/-/g, "+").replace(/_/g, "/"); while (b64.length % 4) b64 += "=";
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  var d = null;
+  try { var m = location.hash.match(/d=([A-Za-z0-9_-]+)/); if (m) d = decode(m[1]); } catch (e) { d = null; }
+  if (!d || !d.c) { app.innerHTML = '<div class="err">' + T.bad.en + "</div>"; return; }
+  var L = T.label[d.l] ? d.l : "en";
+  function t(k) { return (T[k] && (T[k][L] || T[k].en)) || ""; }
+  document.documentElement.lang = L;
+  document.title = (d.b || "Order") + " " + d.c;
+  var brand = String(d.b || "").split("|");
+  var items = (d.i || []).map(function (x) {
+    return '<li><span class="q">' + esc(x[1]) + '×</span><span class="n">' + esc(x[0]) + '</span><span class="p">' + esc(x[2] || "") + "</span></li>";
+  }).join("");
+  app.innerHTML =
+    '<div class="brand">' + esc(brand[0]) + (brand[1] ? "<small>" + esc(brand[1]) + "</small>" : "") + "</div>" +
+    '<div class="card"><div class="label">' + t("label") + '</div><div class="code">' + esc(d.c) + "</div>" +
+    (d.m && T[d.m] ? '<div class="mode">' + t(d.m) + "</div>" : "") +
+    (d.t ? '<div class="time">' + esc(d.t) + "</div>" : "") +
+    '<p class="msg">' + t("msg") + "</p>" +
+    (items ? "<ul>" + items + "</ul>" : "") +
+    (d.s ? '<div class="total"><span>' + t("total") + "</span><b>" + esc(d.s) + "</b></div>" : "") +
+    '</div><div class="foot">' + t("thanks") + "</div>";
+})();
+</script>
+</body>
+</html>
